@@ -19,7 +19,10 @@ import { router } from "expo-router";
 import { useColors } from "@/hooks/useColors";
 import { useAudioPlayer } from "@/components/AudioPlayerContext";
 import { useChat } from "@/components/ChatContext";
+import { useMood, MOOD_LABELS, MOOD_REPLIES, type MoodLevel } from "@/components/MoodContext";
 import Animated, { FadeInUp } from "react-native-reanimated";
+
+const MOOD_LEVELS: MoodLevel[] = [1, 2, 3, 4, 5];
 
 const PRE_SEEDED_PODCASTS = [
   { id: "p1", title: "Morning Mist Meditation", duration: 320, date: "2023-10-24" },
@@ -56,9 +59,19 @@ export default function WanderScreen() {
   const insets = useSafeAreaInsets();
   const { playPodcast, currentPodcast, isPlaying, togglePlayPause } = useAudioPlayer();
   const { addMessage } = useChat();
+  const { todayLevel, trail, setToday } = useMood();
   const isWeb = Platform.OS === "web";
   
   const [selectedRitual, setSelectedRitual] = useState<typeof RITUALS[0] | null>(null);
+
+  const handleSetMood = (level: MoodLevel) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    const isFirst = todayLevel === null;
+    setToday(level);
+    if (isFirst) {
+      addMessage({ role: "ai", type: "text", content: MOOD_REPLIES[level] });
+    }
+  };
 
   const handlePlayHero = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -94,7 +107,80 @@ export default function WanderScreen() {
         showsVerticalScrollIndicator={false}
       >
         <Text style={[styles.headerTitle, { color: colors.foreground }]}>Wander Hub</Text>
-        
+
+        {/* Daily Mood Check-in */}
+        <Animated.View entering={FadeInUp.delay(50).duration(400)} style={styles.section}>
+          <View style={[styles.moodCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <Text style={[styles.moodPrompt, { color: colors.foreground }]}>
+              {todayLevel ? `Today feels ${MOOD_LABELS[todayLevel].toLowerCase()}` : "How are you today?"}
+            </Text>
+            <Text style={[styles.moodHint, { color: colors.mutedForeground }]}>
+              {todayLevel ? "Tap again to change." : "No pressure. Pick what fits."}
+            </Text>
+            <View style={styles.moodRow}>
+              {MOOD_LEVELS.map((lvl) => {
+                const selected = todayLevel === lvl;
+                const opacity = 0.25 + lvl * 0.15;
+                return (
+                  <Pressable
+                    key={lvl}
+                    onPress={() => handleSetMood(lvl)}
+                    style={styles.moodOption}
+                    accessibilityLabel={MOOD_LABELS[lvl]}
+                  >
+                    <View
+                      style={[
+                        styles.moodDot,
+                        {
+                          backgroundColor: colors.primary,
+                          opacity,
+                          borderColor: selected ? colors.foreground : "transparent",
+                        },
+                      ]}
+                    />
+                    <Text
+                      style={[
+                        styles.moodLabel,
+                        {
+                          color: selected ? colors.foreground : colors.mutedForeground,
+                          fontWeight: selected ? "600" : "400",
+                        },
+                      ]}
+                    >
+                      {MOOD_LABELS[lvl]}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+            <View style={[styles.trailDivider, { backgroundColor: colors.border }]} />
+            <Text style={[styles.trailLabel, { color: colors.mutedForeground }]}>This week's trail</Text>
+            <View style={styles.trailRow}>
+              {trail.map((t) => (
+                <View key={t.key} style={styles.trailCell}>
+                  <View
+                    style={[
+                      styles.trailDot,
+                      t.level
+                        ? {
+                            backgroundColor: colors.primary,
+                            opacity: 0.25 + t.level * 0.15,
+                          }
+                        : {
+                            backgroundColor: "transparent",
+                            borderColor: colors.border,
+                            borderWidth: StyleSheet.hairlineWidth,
+                          },
+                      t.isToday && { borderColor: colors.foreground, borderWidth: 1.5 },
+                    ]}
+                  />
+                  <Text style={[styles.trailDay, { color: colors.mutedForeground }]}>{t.date}</Text>
+                </View>
+              ))}
+            </View>
+          </View>
+        </Animated.View>
+
         {/* Today's Roam */}
         <Animated.View entering={FadeInUp.delay(100).duration(400)} style={styles.section}>
           <Pressable style={styles.heroCard} onPress={handlePlayHero}>
@@ -245,6 +331,67 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     marginBottom: 16,
     letterSpacing: -0.3,
+  },
+  moodCard: {
+    padding: 20,
+    borderRadius: 20,
+    borderWidth: StyleSheet.hairlineWidth,
+  },
+  moodPrompt: {
+    fontSize: 17,
+    fontWeight: "600",
+    marginBottom: 4,
+  },
+  moodHint: {
+    fontSize: 13,
+    marginBottom: 18,
+  },
+  moodRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+  },
+  moodOption: {
+    flex: 1,
+    alignItems: "center",
+    gap: 8,
+    paddingVertical: 4,
+  },
+  moodDot: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    borderWidth: 2,
+  },
+  moodLabel: {
+    fontSize: 12,
+  },
+  trailDivider: {
+    height: StyleSheet.hairlineWidth,
+    marginTop: 20,
+    marginBottom: 14,
+  },
+  trailLabel: {
+    fontSize: 12,
+    textTransform: "uppercase",
+    letterSpacing: 0.5,
+    marginBottom: 12,
+  },
+  trailRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+  },
+  trailCell: {
+    alignItems: "center",
+    gap: 6,
+    flex: 1,
+  },
+  trailDot: {
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+  },
+  trailDay: {
+    fontSize: 11,
   },
   heroCard: {
     height: 200,

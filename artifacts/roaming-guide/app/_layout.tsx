@@ -17,6 +17,7 @@ import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { AudioPlayerProvider } from "@/components/AudioPlayerContext";
 import { ChatProvider } from "@/components/ChatContext";
 import { MemoryProvider } from "@/components/MemoryContext";
+import { MoodProvider } from "@/components/MoodContext";
 
 // Prevent the splash screen from auto-hiding before asset loading is complete.
 SplashScreen.preventAutoHideAsync();
@@ -56,9 +57,11 @@ export default function RootLayout() {
             <KeyboardProvider>
               <AudioPlayerProvider>
                 <MemoryProvider>
-                  <ChatProvider>
-                    <RootLayoutNav />
-                  </ChatProvider>
+                  <MoodProvider>
+                    <ChatProvider>
+                      <RootLayoutNav />
+                    </ChatProvider>
+                  </MoodProvider>
                 </MemoryProvider>
               </AudioPlayerProvider>
             </KeyboardProvider>
