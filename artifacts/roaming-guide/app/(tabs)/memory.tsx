@@ -20,49 +20,30 @@ import Animated, { FadeInUp } from "react-native-reanimated";
 import { useColors } from "@/hooks/useColors";
 import { useAudioPlayer } from "@/components/AudioPlayerContext";
 import { useChat } from "@/components/ChatContext";
+import { useMemories, type Memory as StoredMemory } from "@/components/MemoryContext";
 
-type MemoryType = "text" | "audio" | "image";
-
-type Memory = {
-  id: string;
-  type: MemoryType;
-  title: string;
-  content?: string;
-  duration?: number;
-  date: string;
-  group: string;
-};
-
-const SEED_MEMORIES: Memory[] = [
-  { id: "m1", type: "text", title: "Morning Coffee Thoughts", content: "The mist was particularly thick today. I felt a sense of calm watching it roll over the hills.", date: "2023-10-24T08:00:00Z", group: "Today" },
-  { id: "m2", type: "audio", title: "Wind in the trees", duration: 45, date: "2023-10-24T14:30:00Z", group: "Today" },
-  { id: "m3", type: "image", title: "The winding path", date: "2023-10-23T10:15:00Z", group: "Yesterday" },
-  { id: "m4", type: "text", title: "Anxious moment", content: "Felt overwhelmed about the upcoming project, but taking 5 minutes to breathe really helped.", date: "2023-10-23T16:45:00Z", group: "Yesterday" },
-  { id: "m5", type: "audio", title: "Evening reflections", duration: 120, date: "2023-10-21T20:00:00Z", group: "This Week" },
-  { id: "m6", type: "text", title: "Book quote", content: "“The quieter you become, the more you are able to hear.”", date: "2023-10-19T09:20:00Z", group: "This Week" },
-  { id: "m7", type: "image", title: "Quiet corner", date: "2023-10-10T11:00:00Z", group: "Earlier" },
-  { id: "m8", type: "text", title: "Starting fresh", content: "Decided to let go of the things I cannot control.", date: "2023-10-05T18:30:00Z", group: "Earlier" },
-];
+type Memory = StoredMemory & { group: string };
 
 export default function MemoryScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const { playPodcast } = useAudioPlayer();
   const { addMessage } = useChat();
+  const { memories } = useMemories();
   const isWeb = Platform.OS === "web";
   
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedMemory, setSelectedMemory] = useState<Memory | null>(null);
 
   const filteredMemories = useMemo(() => {
-    if (!searchQuery.trim()) return SEED_MEMORIES;
+    if (!searchQuery.trim()) return memories;
     const lowerQuery = searchQuery.toLowerCase();
-    return SEED_MEMORIES.filter(
+    return memories.filter(
       (m) =>
         m.title.toLowerCase().includes(lowerQuery) ||
         (m.content && m.content.toLowerCase().includes(lowerQuery))
     );
-  }, [searchQuery]);
+  }, [searchQuery, memories]);
 
   const groupedMemories = useMemo(() => {
     const groups: { title: string; data: Memory[] }[] = [];

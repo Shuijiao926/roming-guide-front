@@ -21,13 +21,21 @@ import { Message, useChat } from "@/components/ChatContext";
 import { useAudioPlayer } from "@/components/AudioPlayerContext";
 import { useVoiceRecorder } from "@/components/useVoiceRecorder";
 import { useTts } from "@/components/useTts";
+import { useMemories } from "@/components/MemoryContext";
 
 const SPEAK_PREF_KEY = "@roaming/speak_enabled";
 
-function ChatBubble({ message }: { message: Message }) {
+function ChatBubble({
+  message,
+  onLongPress,
+}: {
+  message: Message;
+  onLongPress?: (m: Message) => void;
+}) {
   const colors = useColors();
   const { playPodcast } = useAudioPlayer();
   const isUser = message.role === "user";
+  const canSave = message.type === "text" && !!message.content;
 
   const renderContent = () => {
     if (message.type === "text") {
@@ -96,7 +104,9 @@ function ChatBubble({ message }: { message: Message }) {
         isUser ? styles.bubbleWrapperUser : styles.bubbleWrapperAI,
       ]}
     >
-      <View
+      <Pressable
+        onLongPress={canSave && onLongPress ? () => onLongPress(message) : undefined}
+        delayLongPress={350}
         style={[
           styles.bubble,
           isUser
@@ -105,7 +115,7 @@ function ChatBubble({ message }: { message: Message }) {
         ]}
       >
         {renderContent()}
-      </View>
+      </Pressable>
     </Animated.View>
   );
 }
@@ -118,8 +128,31 @@ export default function ConversationScreen() {
   const inputRef = useRef<TextInput>(null);
   const voice = useVoiceRecorder();
   const tts = useTts();
+  const { saveTextMemory } = useMemories();
   const [speakEnabled, setSpeakEnabled] = useState(true);
+  const [savedToast, setSavedToast] = useState<string | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastSpokenRef = useRef<string | null>(null);
+
+  const handleSaveMemory = (m: Message) => {
+    if (m.type !== "text" || !m.content) return;
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    const date = new Date(m.timestamp);
+    const title =
+      m.role === "ai"
+        ? `Companion at ${date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`
+        : `A thought on ${date.toLocaleDateString([], { month: "short", day: "numeric" })}`;
+    saveTextMemory({ title, content: m.content });
+    setSavedToast("Saved to Memory Gallery");
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => setSavedToast(null), 1800);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     AsyncStorage.getItem(SPEAK_PREF_KEY)
@@ -216,6 +249,22 @@ export default function ConversationScreen() {
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       {renderHeader()}
+      {savedToast && (
+        <Animated.View
+          entering={FadeInDown.duration(200)}
+          style={[
+            styles.toast,
+            {
+              top: headerHeight + 12,
+              backgroundColor: colors.foreground,
+            },
+          ]}
+          pointerEvents="none"
+        >
+          <Feather name="bookmark" size={14} color={colors.background} />
+          <Text style={[styles.toastText, { color: colors.background }]}>{savedToast}</Text>
+        </Animated.View>
+      )}
       <KeyboardAvoidingView
         style={styles.keyboardView}
         behavior="padding"
@@ -224,7 +273,9 @@ export default function ConversationScreen() {
         <FlatList
           data={messages}
           keyExtractor={(item) => item.id}
-          renderItem={({ item }) => <ChatBubble message={item} />}
+          renderItem={({ item }) => (
+            <ChatBubble message={item} onLongPress={handleSaveMemory} />
+          )}
           inverted
           contentContainerStyle={[
             styles.listContent,
@@ -351,6 +402,21 @@ const styles = StyleSheet.create({
   },
   settingsButton: {
     padding: 8,
+  },
+  toast: {
+    position: "absolute",
+    alignSelf: "center",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+    borderRadius: 999,
+    zIndex: 20,
+  },
+  toastText: {
+    fontSize: 13,
+    fontWeight: "500",
   },
   keyboardView: {
     flex: 1,
