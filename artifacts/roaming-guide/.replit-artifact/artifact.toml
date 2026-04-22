@@ -1,0 +1,27 @@
+kind = "mobile"
+previewPath = "/"
+title = "Human Roaming Guide"
+version = "1.0.0"
+id = "artifacts/roaming-guide"
+router = "expo-domain"
+
+[[integratedSkills]]
+name = "expo"
+version = "1.0.0"
+
+[[services]]
+ensurePreviewReachable = "/status"
+name = "expo"
+paths = [ "/" ]
+localPort = 18947
+
+[services.development]
+run = "pnpm --filter @workspace/roaming-guide run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/roaming-guide", "run", "build" ]
+run = [ "pnpm", "--filter", "@workspace/roaming-guide", "run", "serve" ]
+
+[services.env]
+PORT = "18947"
+BASE_PATH = "/"
