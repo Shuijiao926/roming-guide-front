@@ -1,4 +1,5 @@
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
   FlatList,
   Platform,
@@ -19,6 +20,9 @@ import { useColors } from "@/hooks/useColors";
 import { Message, useChat } from "@/components/ChatContext";
 import { useAudioPlayer } from "@/components/AudioPlayerContext";
 import { useVoiceRecorder } from "@/components/useVoiceRecorder";
+import { useTts } from "@/components/useTts";
+
+const SPEAK_PREF_KEY = "@roaming/speak_enabled";
 
 function ChatBubble({ message }: { message: Message }) {
   const colors = useColors();
@@ -113,6 +117,42 @@ export default function ConversationScreen() {
   const [inputText, setInputText] = useState("");
   const inputRef = useRef<TextInput>(null);
   const voice = useVoiceRecorder();
+  const tts = useTts();
+  const [speakEnabled, setSpeakEnabled] = useState(true);
+  const lastSpokenRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    AsyncStorage.getItem(SPEAK_PREF_KEY)
+      .then((v) => {
+        if (v === "0") setSpeakEnabled(false);
+      })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (!speakEnabled || messages.length === 0) return;
+    const latest = messages[0];
+    if (
+      latest.role !== "assistant" ||
+      latest.type !== "text" ||
+      !latest.content ||
+      latest.isStreaming
+    )
+      return;
+    if (lastSpokenRef.current === latest.id) return;
+    lastSpokenRef.current = latest.id;
+    tts.speak(latest.content);
+  }, [messages, speakEnabled, tts]);
+
+  const toggleSpeak = () => {
+    Haptics.selectionAsync();
+    setSpeakEnabled((prev) => {
+      const next = !prev;
+      AsyncStorage.setItem(SPEAK_PREF_KEY, next ? "1" : "0").catch(() => {});
+      if (!next) tts.stop();
+      return next;
+    });
+  };
 
   const handleMicPress = async () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -159,8 +199,16 @@ export default function ConversationScreen() {
           <Text style={[styles.statusText, { color: colors.mutedForeground }]}>Online</Text>
         </View>
       </View>
-      <Pressable style={styles.settingsButton}>
-        <Feather name="settings" size={20} color={colors.foreground} />
+      <Pressable
+        style={styles.settingsButton}
+        onPress={toggleSpeak}
+        accessibilityLabel={speakEnabled ? "Mute companion voice" : "Unmute companion voice"}
+      >
+        <Feather
+          name={speakEnabled ? "volume-2" : "volume-x"}
+          size={20}
+          color={speakEnabled ? colors.primary : colors.mutedForeground}
+        />
       </Pressable>
     </View>
   );

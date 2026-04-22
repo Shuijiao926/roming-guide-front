@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
 import { openai } from "@workspace/integrations-openai-ai-server";
-import { speechToText } from "@workspace/integrations-openai-ai-server/audio";
+import { speechToText, textToSpeech } from "@workspace/integrations-openai-ai-server/audio";
 
 const router: IRouter = Router();
 
@@ -97,6 +97,30 @@ router.post("/transcribe", async (req, res) => {
   } catch (err) {
     req.log?.error({ err }, "transcribe failed");
     res.status(500).json({ error: "transcribe_failed" });
+  }
+});
+
+router.post("/tts", async (req, res) => {
+  try {
+    const body = req.body as { text?: string; voice?: string };
+    const text = (body?.text || "").toString().slice(0, 1200).trim();
+    if (!text) {
+      res.status(400).json({ error: "missing_text" });
+      return;
+    }
+    const voice = (
+      ["alloy", "echo", "fable", "onyx", "nova", "shimmer"].includes(body?.voice || "")
+        ? body!.voice
+        : "shimmer"
+    ) as "alloy" | "echo" | "fable" | "onyx" | "nova" | "shimmer";
+    const audio = await textToSpeech(text, voice, "mp3");
+    res.setHeader("Content-Type", "audio/mpeg");
+    res.setHeader("Cache-Control", "no-store");
+    res.send(audio);
+  } catch (err) {
+    req.log?.error({ err }, "tts failed");
+    if (!res.headersSent) res.status(500).json({ error: "tts_failed" });
+    else res.end();
   }
 });
 
