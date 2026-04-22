@@ -15,6 +15,7 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { AudioPlayerProvider } from "@/components/AudioPlayerContext";
+import { ChatProvider } from "@/components/ChatContext";
 
 // Prevent the splash screen from auto-hiding before asset loading is complete.
 SplashScreen.preventAutoHideAsync();
@@ -53,7 +54,9 @@ export default function RootLayout() {
           <GestureHandlerRootView>
             <KeyboardProvider>
               <AudioPlayerProvider>
-                <RootLayoutNav />
+                <ChatProvider>
+                  <RootLayoutNav />
+                </ChatProvider>
               </AudioPlayerProvider>
             </KeyboardProvider>
           </GestureHandlerRootView>
