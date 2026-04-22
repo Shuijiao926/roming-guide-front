@@ -1,5 +1,6 @@
 import { Router, type IRouter } from "express";
 import { openai } from "@workspace/integrations-openai-ai-server";
+import { speechToText } from "@workspace/integrations-openai-ai-server/audio";
 
 const router: IRouter = Router();
 
@@ -73,6 +74,29 @@ router.post("/chat", async (req, res) => {
       );
       res.end();
     }
+  }
+});
+
+router.post("/transcribe", async (req, res) => {
+  try {
+    const body = req.body as { audio?: string; format?: string };
+    if (!body?.audio || typeof body.audio !== "string") {
+      res.status(400).json({ error: "missing_audio" });
+      return;
+    }
+    const fmt = (body.format === "mp3" || body.format === "webm" || body.format === "wav")
+      ? body.format
+      : "webm";
+    const buf = Buffer.from(body.audio, "base64");
+    if (buf.length < 200) {
+      res.status(400).json({ error: "audio_too_short" });
+      return;
+    }
+    const text = await speechToText(buf, fmt);
+    res.json({ text });
+  } catch (err) {
+    req.log?.error({ err }, "transcribe failed");
+    res.status(500).json({ error: "transcribe_failed" });
   }
 });
 

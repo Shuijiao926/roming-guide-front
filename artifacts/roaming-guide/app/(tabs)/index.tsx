@@ -18,6 +18,7 @@ import Animated, { FadeInDown, FadeInUp } from "react-native-reanimated";
 import { useColors } from "@/hooks/useColors";
 import { Message, useChat } from "@/components/ChatContext";
 import { useAudioPlayer } from "@/components/AudioPlayerContext";
+import { useVoiceRecorder } from "@/components/useVoiceRecorder";
 
 function ChatBubble({ message }: { message: Message }) {
   const colors = useColors();
@@ -111,6 +112,19 @@ export default function ConversationScreen() {
   const insets = useSafeAreaInsets();
   const [inputText, setInputText] = useState("");
   const inputRef = useRef<TextInput>(null);
+  const voice = useVoiceRecorder();
+
+  const handleMicPress = async () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    if (voice.isRecording) {
+      const text = await voice.stopAndTranscribe();
+      if (text) {
+        addMessage({ role: "user", type: "text", content: text });
+      }
+    } else if (!voice.isTranscribing) {
+      await voice.start();
+    }
+  };
 
   const isWeb = Platform.OS === "web";
   const headerHeight = isWeb ? 67 : insets.top + 44;
@@ -197,8 +211,24 @@ export default function ConversationScreen() {
             ))}
           </View>
           <View style={styles.inputRow}>
-            <Pressable style={[styles.iconButton, { backgroundColor: colors.muted }]}>
-              <Feather name="mic" size={20} color={colors.foreground} />
+            <Pressable
+              style={[
+                styles.iconButton,
+                {
+                  backgroundColor: voice.isRecording
+                    ? colors.primary
+                    : colors.muted,
+                  opacity: voice.isTranscribing ? 0.6 : 1,
+                },
+              ]}
+              onPress={handleMicPress}
+              disabled={voice.isTranscribing}
+            >
+              <Feather
+                name={voice.isRecording ? "square" : "mic"}
+                size={20}
+                color={voice.isRecording ? colors.primaryForeground : colors.foreground}
+              />
             </Pressable>
             <TextInput
               ref={inputRef}
